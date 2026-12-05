@@ -94,7 +94,9 @@ Query 1: From database 'sets', counts number of sets and puts count in column ca
 
 Query 2: From database 'sets', chooses columns name, year and num_parts only to display, orders the data from sets with largest number of parts to least, displays the top 5 sets with most parts, and the year they were released.
 
-Query 3: from database 'sets', groups them by year released, counts the number of sets in n_sets released in each year, then orders database from largest number of sets to smallest by year. takes the top 1, i.e the year with the most sets released. One column with the year and another with the numer of sets for that year.
+Query 3: from database 'sets', groups them by year released, counts the number of sets in n_sets released in each year, then orders database from largest number of sets to smallest by year. takes the top 1, i.e the year with the most sets released. One column with the year and another with the number of sets for that year.
+
+Query 4: from database 'parts', inner joins table 'part_categories' with 'parts' through the category id columns of both tables which should contain same unique values. Then filters by part category 'Minifigs' and finally counts the number of parts in category 'Minifigs' and returns one column n_parts with this count.
 :::
 
 A colleague wants to know which LEGO theme has the most sets.
@@ -122,7 +124,7 @@ ORDER BY n_sets DESC
 LIMIT 5;
 ```
 
-- [ ] Explain in words what each query computes. Why do they give different answers? (Hint: run the query below.)
+- [x] Explain in words what each query computes. Why do they give different answers? (Hint: run the query below.)
 - [ ] Which theme comes top in Query A? Use the second query below to look at some of its sets. Is "the theme with the most sets" a good way to find the most popular theme?
 
 ```{sql}
@@ -136,15 +138,19 @@ SELECT name, year, num_parts FROM sets WHERE theme_id = 501 LIMIT 10;
 ```
 
 ::: {.solution}
-Query A: inner joins themes to sets by making sets.theme_id = themes.id to match up sets with their themes. Then groups by themes.id and themes.name 
+Query A: inner joins themes to sets by making sets.theme_id = themes.id to match up sets with their themes. Then groups by themes.id and themes.name, which may not account for themes with same name but different id (if there exist any). However, it counts number of sets only by theme name not theme id, and displays in descending order of number of sets showing just the top 5.
+
+Query B: inner joins themes to sets by same theme id, but groups only by theme name and selects only theme name to count the number of sets. This allows themes with same name but different id to be grouped together.
+
+In Query A: the top theme is 'Gear', which involves lego themed items like books, watches and videogames, rather than lego sets necessarily. To try and find the most popular theme, it might be worth filtering by num_parts not equal to zero, in order to obtain themes with sets that are actual lego sets rather than gear and accessories.
 :::
 
 Next, we look at how the database is structured.
 Each line in the schema figure joins a column in one table to a column in another.
 
-- [ ] For each line in the schema figure, say which two tables it connects, and whether the relationship between them is one-to-one, one-to-many, many-to-one or many-to-many. (See the Week 5 notes for one-to-many and many-to-many relationships.)
-- [ ] You might expect each set to have exactly one inventory: the list of parts in the set. Read the first query below: what does it tell you? Use the second query to look at one example.
-- [ ] `sets` and `parts` are not joined by a line, but are still related. What is the relationship between them, and through which tables?
+- [x] For each line in the schema figure, say which two tables it connects, and whether the relationship between them is one-to-one, one-to-many, many-to-one or many-to-many. (See the Week 5 notes for one-to-many and many-to-many relationships.)
+- [x] You might expect each set to have exactly one inventory: the list of parts in the set. Read the first query below: what does it tell you? Use the second query to look at one example.
+- [x] `sets` and `parts` are not joined by a line, but are still related. What is the relationship between them, and through which tables?
 - [ ] What is the table `inventory_sets` for? (Hint: read and run the third query below.)
 
 ```{sql}
@@ -154,7 +160,6 @@ FROM inventories
 GROUP BY set_num
 ORDER BY n_inventories DESC
 LIMIT 5;
-```
 
 ```{sql}
 #| connection: con
@@ -171,7 +176,26 @@ LIMIT 6;
 ```
 
 ::: {.solution}
+1. Every line in the figure joins a foreign key to the primary key of another table
 
+themes.id - sets.theme_id: one theme has many sets, each set has one theme
+part.categories.id - parts.part_cat_id: one category has many parts, each part has one category
+sets.set_num - inventories.set_num: one set has many inventories, each inventory belongs to one set
+inventories.id - inventory_parts.inventory_id: one inventory has many rows in inventory_parts, each row belongs to one inventory
+parts.part_num - inventory_parts.part_num: one part has many rows in inventory_parts, each row belongs to one inventory
+colors.id - inventory_parts.color_id: one colour has many rows in inventory_parts, each inventory part has just one colour
+inventories.id - inventory_sets.inventory_id: one inventory has many rows in inventory_sets, each row belongs to one inventory
+sets.set_num - inventory_sets.set_num: one set has many rows in inventory_sets, each row is for one set 
+
+Every line is one-to-many, read from primary key to foreign key. Since a primary key is unique, each row on the foreign key side can only match one row on the primary key side.
+
+
+2. The set '421-2' for example has five different versions of it, presumably due to upgrades over the years. Therefore, it has five different inventories.
+
+
+3. 'sets' and 'parts' are many-to-many. one set can have many different parts and one part can appear in many sets. a single line cannot represent this, so instead the link comes from inventories which contains one row for each combination.  each set has an inventory, and inventory_parts has a row for each part in each colour in each inventory. this is why natural key of inventory_parts combines several columns. 
+
+4. inventory_sets is for sets that contain other sets. the third query joints each of its rows to the inventory, and then to the set that the inventory belongs to., giving the name of the containing set alongside each set it contains. eg. star wars super pack 2 in 1 contains two different sets. an inventory can contain many sets and a set can appear in many inventories so this relationship is many-to-many.
 :::
 
 Finally, here is the `CREATE TABLE` statement that was used to create `inventory_parts`.
@@ -213,7 +237,9 @@ WHERE inventory_id = 3 AND part_num = '33291' AND color_id = 191;
 ```
 
 ::: {.solution}
+1. inventory_parts having no private key means there is nothing stopping duplicates from existing as there is no guaranteed unique variable in the table. there is also no way of identifying one particular row to update or delete it without listing all its values.
 
+2. each row of inventory_parts says how many of one part, in one colour, are in one inventory, so a natural key combines inventory_id, part_num and color_id. But we see from queries above that there are repeats where parts are spare and not spare in each set, so must add is_spare to the primary key too. 
 :::
 
 ### Task 2: Using `dbplyr`
@@ -229,34 +255,74 @@ library(dbplyr)
 sets <- tbl(con, "sets")
 themes <- tbl(con, "themes")
 inventory_parts <- tbl(con, "inventory_parts")
+inventory_parts
+themes
+sets
 ```
 
-- [ ] Print `sets`. What does the `??` in the first line of the output mean, and why doesn't `dbplyr` know the answer?
+- [x] Print `sets`. What does the `??` in the first line of the output mean, and why doesn't `dbplyr` know the answer?
 
 ::: {.solution}
-
+Tidyverse has not loaded the entire table and it is not a tibble, so dbplyr does not know how many rows are in the table - lazy table
 :::
 
-- [ ] Write `dplyr` code that answers the same question as Query 3 from Task 1. Use `show_query()` to compare the SQL that `dbplyr` generates with Query 3.
+- [x] Write `dplyr` code that answers the same question as Query 3 from Task 1. Use `show_query()` to compare the SQL that `dbplyr` generates with Query 3.
 
 ::: {.solution}
-
+```{r}
+top_year_sets <- sets |>
+  group_by(year) |>
+  summarise(n_sets = count()) |>
+  arrange(desc(n_sets)) |>
+  head(1)
+show_query(top_year_sets)
+```
 :::
 
 - [ ] Write `dplyr` code to count the *top-level* themes, which have no parent. Use `show_query()` to see how `dbplyr` translates your code. Why would `filter(parent_id == NA)` not work?
 
 ::: {.solution}
-
+```{r}
+top_level <- themes |>
+  filter(is.na(parent_id)) |>
+  summarise(n_top_level = n())
+collect(top_level) #must collect to get tibble
+show_query(top_level)
+```
+is.na translates to when parent_id is null. parent_id == NA would compare with unknown which is never true so would keep no rows
 :::
 
 Next, we ask: are LEGO sets getting bigger?
 
-- [ ] Calculate the mean number of parts per set in each year, in the database, then collect the result and plot it.
-- [ ] 473 sets have `num_parts` equal to 0. Find which themes most of these sets belong to. Should they be included in the mean? Redraw your plot without them.
+- [x] Calculate the mean number of parts per set in each year, in the database, then collect the result and plot it.
+- [x] 473 sets have `num_parts` equal to 0. Find which themes most of these sets belong to. Should they be included in the mean? Redraw your plot without them.
 - [ ] What do you conclude? Look at the spike around 1960, and at the most recent year: how many sets is each point based on?
 
 ::: {.solution}
+```{r}
+sets |> group_by(year) |> 
+  summarise(mean_parts = mean(num_parts, na.rm = TRUE), .groups = "drop") |> 
+  arrange(desc(mean_parts)) |> 
+  collect() |>
+  ggplot(aes(x = year, y = mean_parts)) +
+  geom_line() +
+  labs(x = "Year", y = "Mean number of parts per set")
 
+sets |> filter(num_parts>0) |>
+  group_by(year) |>
+  summarise(mean_parts = mean(num_parts, na.rm = TRUE), .groups = "drop") |> 
+  arrange(desc(mean_parts)) |> 
+  collect() |>
+  ggplot(aes(x = year, y = mean_parts)) +
+  geom_line() +
+  labs(x = "Year", y = "Mean number of parts per set")
+
+sets |> filter(num_parts>0, year %in% c(1959,1960,1961,2016,2017)) |>
+  group_by(year) |>
+  summarise(n_sets = n(), mean_parts = mean(num_parts, na.rm = TRUE), .groups = "drop") |> 
+  collect() 
+```
+In 1960 mean is based on just two sets with a high number of parts.
 :::
 
 Finally, we compare doing the work in the database with doing it in `R`.
@@ -281,7 +347,16 @@ inventory_parts |>
 - [ ] Try calculating the 90th percentile of `num_parts` with `quantile()` in the database. What happens? How can you fix it?
 
 ::: {.solution}
+1. Use the first pipeline as you always want to use collect() as late as possible. Everything before collect runs in the database, and everything after it runs in R. Using collect first means it sends all 580,069 rows of inventory_parts into R. Pipeline 1 sums the quantities in the databse first and then sends R one row per colour.
 
+2. 
+```{r}
+sets |> 
+  select(num_parts) |>
+  collect() |>
+  summarise(p90 = quantile(num_parts, 0.9))
+```
+quantile doesnt exist in sql so collect first before using r function.
 :::
 
 We have finished with the database, so we close the connection:
