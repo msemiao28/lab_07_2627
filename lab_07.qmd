@@ -90,7 +90,11 @@ WHERE part_categories.name = 'Minifigs';
 ```
 
 ::: {.solution}
+Query 1: From database 'sets', counts number of sets and puts count in column called n_sets. Returns just one column and one row, the count of n_sets.
 
+Query 2: From database 'sets', chooses columns name, year and num_parts only to display, orders the data from sets with largest number of parts to least, displays the top 5 sets with most parts, and the year they were released.
+
+Query 3: from database 'sets', groups them by year released, counts the number of sets in n_sets released in each year, then orders database from largest number of sets to smallest by year. takes the top 1, i.e the year with the most sets released. One column with the year and another with the numer of sets for that year.
 :::
 
 A colleague wants to know which LEGO theme has the most sets.
@@ -132,7 +136,7 @@ SELECT name, year, num_parts FROM sets WHERE theme_id = 501 LIMIT 10;
 ```
 
 ::: {.solution}
-
+Query A: inner joins themes to sets by making sets.theme_id = themes.id to match up sets with their themes. Then groups by themes.id and themes.name 
 :::
 
 Next, we look at how the database is structured.
